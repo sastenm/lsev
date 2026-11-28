@@ -103,7 +103,7 @@ class GateAction(str, Enum):
 
 
 class MissionState(str, Enum):
-    """States Path Following may report (path_back_status). No STALE the status
+    """States Path Following may report (path_back_status). No STALE: the status
     relay derives it from message age."""
 
     IDLE = "IDLE"
@@ -140,14 +140,18 @@ class FixQuality(str, Enum):
 class VehicleStatus(_NoExtra):
     """Newest path_back_status, as relayed to the browser."""
 
+    model_config = ConfigDict(frozen=True)  # merged with _NoExtra's extra="forbid"
+
     state: MissionState
-    route_id: Annotated[int, Field(strict=True)] | None = None
+    route_id: Annotated[int, Field(ge=1, strict=True)] | None = None
     waypoint_index: Annotated[int, Field(ge=0, strict=True)] | None = None
     fault_text: str = ""
 
 
 class VehiclePosition(_NoExtra):
     """Newest path_back_position, as relayed to the browser."""
+
+    model_config = ConfigDict(frozen=True)  # merged with _NoExtra's extra="forbid"
 
     latitude: Latitude
     longitude: Longitude
