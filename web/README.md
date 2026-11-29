@@ -22,7 +22,7 @@ uv sync --locked
 cp .env.example .env            # then set LSEV_OPERATOR_TOKEN in .env
 
 uv run pytest
-uv run uvicorn backend.main:app --port 8000 --workers 1
+uv run --env-file .env uvicorn backend.main:app --port 8000 --workers 1
 ```
 
 Adding or changing a dependency: `uv add <package>==<version>` (or `uv add --dev ...` for test-only tools). This updates `pyproject.toml` and `uv.lock`
