@@ -181,8 +181,7 @@ def test_gate_states_are_mission_states_plus_stale():
 
 @pytest.mark.parametrize("value", ["STALE", "running", "UNKNOWN", ""])
 def test_reported_state_outside_the_five_rejected(value):
-    # A Path Following message must never be able to claim a backend-only
-    # state; AB-06 turns this error into FAULT and logs it.
+    # A Path Following message must never be able to claim a backend-only state
     with pytest.raises(ValidationError):
         VehicleStatus.model_validate({"state": value})
 
