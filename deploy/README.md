@@ -8,8 +8,7 @@ Content to add to README.md:
 
 ## Services
 
-TBD: Docker Compose or systemd files that start the web app and ROS on boot and restart them after a
-crash.
+TBD: systemd service that start the web app and ROS on boot and restart them after a crash.
 
 ## Update
 TBD
