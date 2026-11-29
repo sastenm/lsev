@@ -19,6 +19,7 @@ cd ~ && git clone https://github.com/sastenm/lsev.git && cd lsev/web
 # Create the venv with the system Python 3.12 (the one ROS uses), then install from the lockfile
 uv venv --python /usr/bin/python3.12 --system-site-packages
 uv sync --locked
+cp .env.example .env            # then set LSEV_OPERATOR_TOKEN in .env
 
 uv run pytest
 uv run uvicorn backend.main:app --port 8000 --workers 1
@@ -35,6 +36,7 @@ git pull
 cd web
 uv venv --python /usr/bin/python3.12 --system-site-packages   # if .venv doesn't exist yet
 uv sync --locked
+cp .env.example .env            # then set LSEV_OPERATOR_TOKEN in .env
 ```
 
 Check ROS Jazzy is installed and visible from venv
@@ -44,7 +46,7 @@ source /opt/ros/jazzy/setup.bash && uv run python -c "import rclpy; print('rclpy
 
 Run it and test on the Jetson itself
 ```bash
-uv run uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1
+uv run --env-file .env uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1
 curl http://localhost:8000/
 ```
 
@@ -58,12 +60,28 @@ ip addr show wlP1p1s0                   # note the inet address, usually 10.42.0
 On your laptop:
 - Join lsev-jetson and open http://10.42.0.1:8000
 
-## Environment variables (proposed, not implemented)
+## Environment variables
 
-| Variable | Values | Default | Description |
+Read once at startup (`backend/config.py`). For local runs, put them in `web/.env` (copy
+`.env.example`) and start with `uv run --env-file .env ...`. 
+
+| Variable | Required | Default | Description |
 |---|---|---|---|
-| `DATABASE_URL` | SQLite path | `sqlite:///./lsev.db` | Saved routes |
-| `MAP_TILES_DIR` | Path | TBD | Offline map tiles |
+| `LSEV_OPERATOR_TOKEN` | yes | none: the backend refuses to start | Shared operator token. Write endpoints need `Authorization: Bearer` followed by this token, otherwise 401 |
+| `LSEV_DB_PATH` | no | `web/lsev.db` | SQLite file for saved routes and the command log |
+| `LSEV_MAP_TILES_DIR` | no | `web/tiles` | Offline map tiles (`{z}/{x}/{y}.png`) |
+
+Safety timeouts (service call, staleness, heartbeat) are constants in code, not settings.
+
+## Security
+
+- The operator token is a shared password: anyone who has it can upload, load and start
+  routes. Never commit it. 
+- Plain HTTP over the Jetson hotspot is an accepted risk for now: the token is protected only
+  by Wi-Fi encryption. Mitigations: a strong hotspot password, a token different from the hotspot password, physical supervision, and the hardware
+  e-stop. 
+- Future improvements: expand to use true OAuth2 with Password (and hashing), Bearer and JWT tokens to allow different users to login with different permissions. Use TLS to upgrade to HTTPS for encrypted communication (hide password and token in request).
+
 
 ## Tests
 
