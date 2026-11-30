@@ -52,3 +52,45 @@ def relay_logs(caplog):
     # lambda function able to be called in tests. Records are read when the test calls it,
     # after the relay has logged, not when this fixture runs
     return lambda: [r for r in caplog.records if r.name == RELAY_LOGGER]
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    # Pins async tests to asyncio.
+    return "asyncio"
+
+
+@pytest.fixture
+def fake_link(relay, clock):
+    """A FakeLink writing to `relay` and stamping send times from `clock`."""
+    from backend.fake_link import FakeLink
+
+    return FakeLink(relay, clock=clock)
+
+
+@pytest.fixture
+def assert_matches_vehicle_link():
+    """A function that fails unless `cls` has every async VehicleLink method, async, with
+    the interface's exact signature. isinstance with the Protocol checks only the names,
+    so a sync method or wrong parameters would pass it. Reuse for the ROS link.
+    """
+    import inspect
+
+    from backend.vehicle_link import VehicleLink
+
+    def check(cls: type) -> None:
+        names = {n for n, f in vars(VehicleLink).items() if inspect.iscoroutinefunction(f)}
+        assert names == {"start", "stop", "load_route", "send_command"}, (
+            f"VehicleLink's methods changed: {sorted(names)}"
+        )
+        for name in sorted(names):
+            got = getattr(cls, name, None)
+            want = getattr(VehicleLink, name)
+            assert got is not None, f"{cls.__name__}.{name} is missing"
+            assert inspect.iscoroutinefunction(got), f"{cls.__name__}.{name} is not async"
+            assert inspect.signature(got) == inspect.signature(want), (
+                f"{cls.__name__}.{name}{inspect.signature(got)} does not match "
+                f"VehicleLink.{name}{inspect.signature(want)}"
+            )
+
+    return check
