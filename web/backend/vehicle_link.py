@@ -44,16 +44,16 @@ class VehicleLink(Protocol):
 
     async def start(self) -> None:
         """Prepare the link; called from the app's lifespan before the first call."""
-        ...   # Not implemented yet
+        ...
 
     async def stop(self) -> None:
         """Shut the link down; called from the app's lifespan at shutdown."""
-        ...   # Not implemented yet
+        ...
 
     async def load_route(self, route: Route) -> LinkReply:
         """Send a route to Path Following."""
-        ...   # Not implemented yet
+        ...
 
     async def send_command(self, command: Command, route_id: int | None) -> LinkReply:
         """Send start, pause, resume or cancel."""
-        ...   # Not implemented yet
+        ...
