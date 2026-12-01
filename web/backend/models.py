@@ -43,7 +43,7 @@ class Waypoint(_NoExtra):
 
 
 class RouteIn(_NoExtra):
-    """Body of POST /api/routes and PUT /api/routes/{id} (front_back_req)."""
+    """Body of POST /api/routes (front_back_req). Routes are immutable: there is no PUT."""
 
     name: Annotated[
         str,
@@ -66,11 +66,24 @@ class Route(RouteIn):
     updated_at: AwareDatetime
 
 
+class RouteSummary(_NoExtra):
+    """One entry of GET /api/routes: a saved route without its waypoints.
+
+    The list stays small; the frontend fetches one Route for its map path.
+    """
+
+    id: Annotated[int, Field(strict=True, description="Assigned by SQLite")]
+    name: str
+    waypoint_count: Annotated[int, Field(strict=True, ge=MIN_WAYPOINTS, le=MAX_WAYPOINTS)]
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
 # ---------------------------------------------------------------- commands --
 
 
 class Command(str, Enum):
-    """The only commands the app can send (Decisions Log #4)."""
+    """The only commands the app can send."""
 
     START = "start"
     PAUSE = "pause"

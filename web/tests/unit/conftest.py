@@ -1,34 +1,10 @@
-"""Shared fixtures for the unit tests."""
+"""Shared fixtures for the unit tests. clock and relay are in tests/conftest.py."""
 
 import logging
 
 import pytest
 
 RELAY_LOGGER = "backend.status_relay"
-
-
-class FakeClock:
-    """Stands in for time.monotonic. Time moves only when a test sets `now`."""
-
-    def __init__(self) -> None:
-        self.now = 0.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
-@pytest.fixture
-def clock() -> FakeClock:
-    return FakeClock()
-
-
-@pytest.fixture
-def relay(clock):
-    # Imported here, not at the top, so a broken status_relay.py fails only the
-    # tests that use it, not test_validator.py and test_command_gate.py.
-    from backend.status_relay import StatusRelay
-
-    return StatusRelay(clock=clock)
 
 
 @pytest.fixture

@@ -6,6 +6,10 @@ Attach it at router level:
 
 The token is a shared password sent as `Authorization: Bearer ...`. It is compared in
 constant time and never logged or echoed in a response.
+
+Check order: the endpoint never runs without the token, but some checks happen before 
+this one. An oversized body gets 413 and malformed JSON gets 422 before the 401.
+ A well-formed body with invalid fields gets the 401.
 """
 
 import secrets
@@ -49,7 +53,8 @@ async def require_operator_token(
     """401 unless the request carries `Authorization: Bearer` with the operator token."""
     if credentials is None:  # no header, empty, not Bearer, or Bearer with nothing after it
         raise _unauthorized(MISSING_TOKEN_DETAIL)
-    # Compare bytes
+    # Compare bytes: compare_digest raises TypeError on a str with non-ASCII characters,
+    # which would turn a wrong token into a 500.
     sent = credentials.credentials.encode()
     if not secrets.compare_digest(sent, settings.operator_token.encode()):
         raise _unauthorized(WRONG_TOKEN_DETAIL)

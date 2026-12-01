@@ -1,24 +1,9 @@
-from pathlib import Path
-
 import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.config import ENV_DB_PATH, ENV_OPERATOR_TOKEN, ConfigError
+from backend.config import ENV_OPERATOR_TOKEN, ConfigError
 from backend.main import app
-
-
-@pytest.fixture
-def app_env(monkeypatch, db_dir) -> Path:
-    """Token set and the database in db_dir, so the real lifespan never writes web/lsev.db.
-
-    clean_env has cleared LSEV_DB_PATH, so without this the default path would be used.
-    Returns the database path.
-    """
-    db_path = db_dir / "lsev.db"
-    monkeypatch.setenv(ENV_OPERATOR_TOKEN, "test-operator-token")
-    monkeypatch.setenv(ENV_DB_PATH, str(db_path))
-    return db_path
 
 
 @pytest.mark.usefixtures("app_env")
@@ -42,3 +27,11 @@ def test_lifespan_creates_store_at_db_path(app_env):
     with TestClient(app):
         assert isinstance(app.state.store, RouteStore)
     assert app_env.is_file()
+
+
+def test_lifespan_creates_relay_with_no_status(app_env):
+    from backend.status_relay import StatusRelay
+
+    with TestClient(app):
+        assert isinstance(app.state.relay, StatusRelay)
+        assert app.state.relay.snapshot().status is None
