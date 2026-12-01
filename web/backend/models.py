@@ -99,6 +99,30 @@ class GateAction(str, Enum):
     CANCEL = "cancel"
 
 
+class CommandResult(str, Enum):
+    """Outcome of one command, as stored in command_log."""
+
+    ACCEPTED = "accepted"        # Path Following accepted it
+    REJECTED = "rejected"        # Path Following said no
+    REFUSED = "refused"          # the command gate refused it (409); never sent
+    NO_ANSWER = "no_answer"      # no answer within the timeout (504); outcome unknown
+    UNAVAILABLE = "unavailable"  # no vehicle link (503); never sent
+
+
+class CommandLogEntry(_NoExtra):
+    """One command_log row as read back from the store. Every field is required, so a
+    missing column fails validation."""
+
+    model_config = ConfigDict(frozen=True)  # merged with _NoExtra's extra="forbid"
+
+    id: Annotated[int, Field(strict=True)]
+    time: AwareDatetime
+    command: GateAction
+    route_id: Annotated[int, Field(ge=1, strict=True)] | None
+    result: CommandResult
+    reason: str
+
+
 # ------------------------------------------------------- vehicle reporting --
 
 

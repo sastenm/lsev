@@ -5,12 +5,18 @@ from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 
 from backend.config import load_settings
+from backend.store import RouteStore
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Settings are read at startup. Requires an operator token defined in .env
-    app.state.settings = load_settings()
+    settings = load_settings()
+    app.state.settings = settings
+    # Blocks briefly, but before any request is served. StoreError stops startup.
+    store = RouteStore(settings.db_path)
+    store.init()
+    app.state.store = store
     yield
 
 
