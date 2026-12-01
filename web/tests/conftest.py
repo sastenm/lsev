@@ -29,9 +29,10 @@ def db_dir(tmp_path) -> Generator[Path]:
     """A fresh, empty folder for test databases: in /dev/shm if it exists, else tmp_path.
     """
 
-    # If /dev/shm exists and is writable, make a fresh folder there and delete after test ends
+    # No usable /dev/shm (macOS, Windows): use tmp_path.
     if not (SHM_DIR.is_dir() and os.access(SHM_DIR, os.W_OK)):
         yield tmp_path
         return
+    # Otherwise a fresh folder in /dev/shm, deleted when the test ends.
     with tempfile.TemporaryDirectory(dir=SHM_DIR, prefix="lsev-test-") as path:
         yield Path(path)

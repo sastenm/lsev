@@ -1,4 +1,4 @@
-"""SQLite store for saved routes and the command log (AB-05).
+"""SQLite store for saved routes and the command log.
 
 Plain Python: standard library and backend.models only. Never import FastAPI or rclpy here.
 

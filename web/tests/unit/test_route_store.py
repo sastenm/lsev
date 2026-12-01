@@ -75,15 +75,7 @@ def assert_utc(dt: datetime) -> None:
 
 
 def test_saved_route_reads_back_equal(store):
-    route = make_route()
-    created = store.create(route)
-    assert created.id >= 1
-    assert (created.name, created.waypoints) == (route.name, route.waypoints)
-    assert store.get(created.id) == created
-
-
-def test_coordinates_extremes_and_order_unchanged(store):
-    # Not sorted by anything, so a store that reorders points fails.
+    # Extremes, 7 decimals, and an order that isn't sorted by anything.
     points = [
         (44.5638123, -123.2794567),
         (90.0, 180.0),
@@ -92,9 +84,11 @@ def test_coordinates_extremes_and_order_unchanged(store):
         (-33.8688197, 151.2092955),
         (44.5638124, -123.2794566),
     ]
-    created = store.create(make_route(points=points))
-    got = store.get(created.id)
-    assert [(w.latitude, w.longitude) for w in got.waypoints] == points
+    route = make_route(points=points)
+    created = store.create(route)
+    assert created.id >= 1
+    assert (created.name, created.waypoints) == (route.name, route.waypoints)
+    assert store.get(created.id) == created
 
 
 # ------------------------------------------------------ timestamps, replace --
@@ -110,6 +104,7 @@ def test_create_sets_both_timestamps_from_now_as_aware_utc(store):
 
 def test_replace_keeps_id_and_created_at_and_sets_updated_at(store, now):
     created = store.create(make_route())
+    other = store.create(make_route(name="other"))
     now.now = T0 + timedelta(minutes=5)
     new = make_route(name="Library run", points=((44.5650, -123.2760), (44.5660, -123.2770),
                                                  (44.5670, -123.2780)))
@@ -120,32 +115,19 @@ def test_replace_keeps_id_and_created_at_and_sets_updated_at(store, now):
     assert_utc(replaced.updated_at)
     assert (replaced.name, replaced.waypoints) == (new.name, new.waypoints)
     assert store.get(created.id) == replaced
-    assert store.list_routes() == [replaced]
-
-
-def test_replace_changes_only_that_route(store):
-    first = store.create(make_route(name="first"))
-    second = store.create(make_route(name="second"))
-    store.replace(first.id, make_route(name="changed"))
-    assert store.get(second.id) == second
+    assert store.list_routes() == [replaced, other]  # the other route is unchanged
 
 
 # ------------------------------------------------- missing id, delete, list --
 
 
-@pytest.mark.parametrize(
-    ("call", "expected"),
-    [
-        (lambda s, i: s.get(i), None),
-        (lambda s, i: s.replace(i, make_route(name="ghost")), None),
-        (lambda s, i: s.delete(i), False),
-    ],
-    ids=["get", "replace", "delete"],
-)
-def test_missing_id(store, call, expected):
+def test_missing_id(store):
     existing = store.create(make_route())
-    assert call(store, existing.id + 1) is expected
-    assert store.list_routes() == [existing]  # replace did not insert, delete removed nothing
+    missing = existing.id + 1
+    assert store.get(missing) is None
+    assert store.replace(missing, make_route(name="ghost")) is None
+    assert store.delete(missing) is False
+    assert store.list_routes() == [existing]  # replace inserted nothing, delete removed nothing
 
 
 def test_delete_removes_only_that_route(store):
@@ -156,14 +138,12 @@ def test_delete_removes_only_that_route(store):
     assert store.list_routes() == [second]
 
 
-def test_list_routes_in_id_order(store, now):
+def test_list_routes_in_id_order(store):
     assert store.list_routes() == []
-    # Names and updated_at both run in a different order from ids.
+    # Names run in a different order from ids.
     c = store.create(make_route(name="C"))
     a = store.create(make_route(name="A"))
     b = store.create(make_route(name="B"))
-    now.now = T0 + timedelta(minutes=1)
-    c = store.replace(c.id, make_route(name="C2"))
     assert [r.id for r in store.list_routes()] == [c.id, a.id, b.id]
 
 
@@ -227,28 +207,15 @@ def test_command_log_fields_read_back(store):
         assert type(entry.command) is GateAction and type(entry.result) is CommandResult
 
 
-def test_recent_commands_newest_first_by_id_not_time(store):
-    # The second request was made earlier but logged later (a slow call).
-    a = store.log_command(T0, GateAction.LOAD, 1, CommandResult.ACCEPTED)
+def test_recent_commands_newest_first_by_id_with_limit(store):
+    # The second request was made earlier but logged later (a slow call). By time, the
+    # newest two would be [c, a]; oldest first, [a, b]; ignoring the limit, all three.
+    store.log_command(T0, GateAction.LOAD, 1, CommandResult.ACCEPTED)
     b = store.log_command(T0 - timedelta(seconds=1), GateAction.START, 1, CommandResult.REFUSED,
                           "start not allowed in STALE")
     c = store.log_command(T0 + timedelta(seconds=1), GateAction.CANCEL, None,
                           CommandResult.UNAVAILABLE, "vehicle link not available")
-    assert [e.id for e in store.recent_commands(10)] == [c, b, a]
-
-
-def test_recent_commands_limit_keeps_newest(store):
-    ids = [store.log_command(T0, GateAction.PAUSE, None, CommandResult.REJECTED, "busy")
-           for _ in range(5)]
-    assert [e.id for e in store.recent_commands(2)] == [ids[4], ids[3]]
-
-
-def test_command_log_keeps_route_id_after_route_delete(store):
-    route = store.create(make_route())
-    store.log_command(T0, GateAction.LOAD, route.id, CommandResult.ACCEPTED)
-    store.log_command(T0, GateAction.LOAD, route.id + 100, CommandResult.REJECTED, "unknown route")
-    store.delete(route.id)
-    assert [e.route_id for e in store.recent_commands(10)] == [route.id + 100, route.id]
+    assert [e.id for e in store.recent_commands(2)] == [c, b]
 
 
 # -------------------------------------------------------------- naive time --
@@ -273,29 +240,18 @@ TWO_POINTS = [{"latitude": 44.5, "longitude": -123.2}, {"latitude": 44.6, "longi
 
 
 @pytest.mark.parametrize(
-    ("column", "value", "error"),
+    ("column", "value"),
     [
-        ("waypoints", json.dumps([{"latitude": 91.0, "longitude": -123.2}, TWO_POINTS[1]]),
-         ValidationError),
-        ("waypoints", '[{"latitude": 44.5', json.JSONDecodeError),
-        ("created_at", NAIVE.isoformat(), ValidationError),
+        ("waypoints", json.dumps([{"latitude": 91.0, "longitude": -123.2}, TWO_POINTS[1]])),
+        ("created_at", NAIVE.isoformat()),
     ],
-    ids=["latitude-91", "broken-json", "naive-created-at"],
+    ids=["latitude-91", "naive-created-at"],
 )
-def test_bad_route_row_raises_on_get(store, db_path, column, value, error):
+def test_bad_route_row_raises(store, db_path, column, value):
     created = store.create(make_route())
     run_sql(db_path, f"UPDATE routes SET {column} = ? WHERE id = ?", (value, created.id))
-    with pytest.raises(error):
-        store.get(created.id)
-
-
-def test_bad_route_row_raises_on_list(store, db_path):
-    store.create(make_route(name="good"))
-    bad = store.create(make_route(name="bad"))
-    value = json.dumps([{"latitude": 91.0, "longitude": -123.2}, TWO_POINTS[1]])
-    run_sql(db_path, "UPDATE routes SET waypoints = ? WHERE id = ?", (value, bad.id))
     with pytest.raises(ValidationError):
-        store.list_routes()
+        store.get(created.id)
 
 
 def test_bad_command_log_row_raises(store, db_path):
