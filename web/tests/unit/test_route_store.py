@@ -1,6 +1,7 @@
 """RouteStore: SQLite routes and command log.
 
-Every test uses a database file under tmp_path. Route timestamps come from FakeNow,
+Every test uses a fresh database file in db_dir (tests/conftest.py: in RAM when
+/dev/shm exists, else under tmp_path). Route timestamps come from FakeNow,
 so they are exact. Hand edits go straight to the file with sqlite3, behind the
 store's back.
 """
@@ -44,8 +45,8 @@ def now() -> FakeNow:
 
 
 @pytest.fixture
-def db_path(tmp_path) -> Path:
-    return tmp_path / "lsev.db"
+def db_path(db_dir) -> Path:
+    return db_dir / "lsev.db"
 
 
 @pytest.fixture

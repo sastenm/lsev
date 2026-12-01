@@ -9,13 +9,13 @@ from backend.main import app
 
 
 @pytest.fixture
-def app_env(monkeypatch, tmp_path) -> Path:
-    """Token set and the database under tmp_path, so the real lifespan never writes web/lsev.db.
+def app_env(monkeypatch, db_dir) -> Path:
+    """Token set and the database in db_dir, so the real lifespan never writes web/lsev.db.
 
     clean_env has cleared LSEV_DB_PATH, so without this the default path would be used.
     Returns the database path.
     """
-    db_path = tmp_path / "lsev.db"
+    db_path = db_dir / "lsev.db"
     monkeypatch.setenv(ENV_OPERATOR_TOKEN, "test-operator-token")
     monkeypatch.setenv(ENV_DB_PATH, str(db_path))
     return db_path
