@@ -88,18 +88,13 @@ def test_saved_route_reads_back_equal(store):
     created = store.create(route)
     assert created.id >= 1
     assert (created.name, created.waypoints) == (route.name, route.waypoints)
+    assert created.created_at == created.updated_at == T0  # from the injected now()
+    assert_utc(created.created_at)
+    assert_utc(created.updated_at)
     assert store.get(created.id) == created
 
 
-# ------------------------------------------------------ timestamps, replace --
-
-
-def test_create_sets_both_timestamps_from_now_as_aware_utc(store):
-    created = store.create(make_route())
-    got = store.get(created.id)
-    for dt in (created.created_at, created.updated_at, got.created_at, got.updated_at):
-        assert dt == T0
-        assert_utc(dt)
+# ----------------------------------------------------------------- replace --
 
 
 def test_replace_keeps_id_and_created_at_and_sets_updated_at(store, now):
@@ -130,12 +125,12 @@ def test_missing_id(store):
     assert store.list_routes() == [existing]  # replace inserted nothing, delete removed nothing
 
 
-def test_delete_removes_only_that_route(store):
+def test_delete_removes_route_and_its_id_is_never_reused(store):
     first = store.create(make_route(name="first"))
     second = store.create(make_route(name="second"))
-    assert store.delete(first.id) is True
-    assert store.get(first.id) is None
-    assert store.list_routes() == [second]
+    assert store.delete(second.id) is True  # the highest id
+    assert store.list_routes() == [first]
+    assert store.create(make_route(name="third")).id > second.id
 
 
 def test_list_routes_in_id_order(store):
@@ -145,13 +140,6 @@ def test_list_routes_in_id_order(store):
     a = store.create(make_route(name="A"))
     b = store.create(make_route(name="B"))
     assert [r.id for r in store.list_routes()] == [c.id, a.id, b.id]
-
-
-def test_ids_not_reused_after_deleting_highest(store):
-    store.create(make_route(name="a"))
-    b = store.create(make_route(name="b"))
-    store.delete(b.id)
-    assert store.create(make_route(name="c")).id > b.id
 
 
 # ----------------------------------------------------- file, init, schema --
@@ -174,13 +162,10 @@ def test_init_refuses_unopenable_path_with_path_in_message(tmp_path):
 
 
 @pytest.mark.usefixtures("store")
-def test_init_sets_wal_journal_mode(db_path):
+def test_init_creates_schema(db_path):
     assert run_sql(db_path, "PRAGMA journal_mode") == [("wal",)]
 
-
-@pytest.mark.usefixtures("store")
-def test_table_columns_are_exactly_these(db_path):
-    # No speed cap (Decisions Log #23), nothing that could hold the token (#25).
+    # Exactly these columns
     def columns(table: str) -> list[str]:
         return [row[1] for row in run_sql(db_path, f"PRAGMA table_info({table})")]
 
