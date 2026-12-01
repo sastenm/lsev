@@ -100,7 +100,7 @@ class GateAction(str, Enum):
 
 
 class CommandResult(str, Enum):
-    """Outcome of one command, as stored in command_log (filled in by AB-10)."""
+    """Outcome of one command, as stored in command_log."""
 
     ACCEPTED = "accepted"        # Path Following accepted it
     REJECTED = "rejected"        # Path Following said no
