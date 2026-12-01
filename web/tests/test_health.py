@@ -21,7 +21,8 @@ def app_env(monkeypatch, tmp_path) -> Path:
     return db_path
 
 
-def test_health(app_env):
+@pytest.mark.usefixtures("app_env")
+def test_health():
     with TestClient(app) as client:
         r = client.get("/api/health")
     assert r.status_code == 200

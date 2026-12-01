@@ -20,6 +20,7 @@ from backend.models import (
     CommandResult,
     GateAction,
     RouteIn,
+    Waypoint,
 )
 from backend.store import RouteStore, StoreError
 
@@ -56,7 +57,7 @@ def store(db_path, now) -> RouteStore:
 
 def make_route(name: str = "Test loop",
                points=((44.5638123, -123.2794567), (44.5641000, -123.2801000))) -> RouteIn:
-    return RouteIn(name=name, waypoints=[{"latitude": lat, "longitude": lon} for lat, lon in points])
+    return RouteIn(name=name, waypoints=[Waypoint(latitude=lat, longitude=lon) for lat, lon in points])
 
 
 def run_sql(db_path: Path, sql: str, params=()) -> list[tuple]:
@@ -191,11 +192,13 @@ def test_init_refuses_unopenable_path_with_path_in_message(tmp_path):
     assert not path.parent.exists()  # init does not create folders
 
 
-def test_init_sets_wal_journal_mode(store, db_path):
+@pytest.mark.usefixtures("store")
+def test_init_sets_wal_journal_mode(db_path):
     assert run_sql(db_path, "PRAGMA journal_mode") == [("wal",)]
 
 
-def test_table_columns_are_exactly_these(store, db_path):
+@pytest.mark.usefixtures("store")
+def test_table_columns_are_exactly_these(db_path):
     # No speed cap (Decisions Log #23), nothing that could hold the token (#25).
     def columns(table: str) -> list[str]:
         return [row[1] for row in run_sql(db_path, f"PRAGMA table_info({table})")]

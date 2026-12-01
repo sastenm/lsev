@@ -13,7 +13,7 @@ raises instead of being returned, and so never reaches Path Following.
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -86,7 +86,9 @@ class RouteStore:
             )
             # Read back in the same transaction: if it fails validation, the insert is
             # rolled back.
-            return _read_route(conn, cur.lastrowid)
+            row = conn.execute(f"SELECT {_ROUTE_COLUMNS} FROM routes WHERE id = ?",
+                               (cur.lastrowid,)).fetchone()
+            return _route_from_row(row)
 
     def get(self, route_id: int) -> Route | None:
         with self._connect() as conn:
@@ -126,7 +128,10 @@ class RouteStore:
                 "VALUES (?, ?, ?, ?, ?)",
                 (stamp, command.value, route_id, result.value, reason),
             )
-            return cur.lastrowid
+            row_id = cur.lastrowid
+            if row_id is None:  # can't happen after a successful INSERT; keeps the type honest
+                raise StoreError("command_log INSERT gave no row id")
+            return row_id
 
     def recent_commands(self, limit: int = 50) -> list[CommandLogEntry]:
         """Up to `limit` rows, newest first (by id, not by time)."""
@@ -139,7 +144,7 @@ class RouteStore:
     # --------------------------------------------------------------- helpers --
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self) -> Generator[sqlite3.Connection]:
         """One connection per operation: commit on success, roll back on error, always close.
 
         `with conn:` alone would not close it, hence closing().
