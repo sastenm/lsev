@@ -4,17 +4,22 @@ get_link hands endpoints the vehicle link. The lifespan does not create one yet.
 Tests set app.state.link themselves.
 
 get_store hands endpoints the route store, which the lifespan creates.
+
+get_relay hands endpoints the status relay, which the lifespan creates. Nothing feeds it
+until the ROS link; tests call relay.update_status themselves.
 """
 
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 
+from backend.status_relay import StatusRelay
 from backend.store import RouteStore
 from backend.vehicle_link import VehicleLink
 
 LINK_UNAVAILABLE_DETAIL = "vehicle link not available"
 STORE_UNAVAILABLE_DETAIL = "route store not available"
+RELAY_UNAVAILABLE_DETAIL = "status relay not available"
 
 
 def get_link(request: Request) -> VehicleLink:
@@ -37,3 +42,14 @@ def get_store(request: Request) -> RouteStore:
 
 
 StoreDep = Annotated[RouteStore, Depends(get_store)]
+
+
+def get_relay(request: Request) -> StatusRelay:
+    """The relay in app.state.relay. 503 if there is none or it is not a StatusRelay."""
+    relay = getattr(request.app.state, "relay", None)
+    if not isinstance(relay, StatusRelay):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, RELAY_UNAVAILABLE_DETAIL)
+    return relay
+
+
+RelayDep = Annotated[StatusRelay, Depends(get_relay)]

@@ -41,6 +41,30 @@ def test_missing_or_empty_token_refuses(monkeypatch, value):
         load_settings()
 
 
+def test_relative_paths_resolve_against_web_dir(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)  # the directory uvicorn starts in must not matter
+    monkeypatch.setenv(ENV_OPERATOR_TOKEN, TOKEN)
+    monkeypatch.setenv(ENV_DB_PATH, "data/routes.db")
+    monkeypatch.setenv(ENV_MAP_TILES_DIR, "my-tiles")
+    settings = load_settings()
+    assert settings.db_path == WEB_DIR / "data" / "routes.db"
+    assert settings.map_tiles_dir == WEB_DIR / "my-tiles"
+
+
+def test_env_example_placeholder_token_refuses(monkeypatch):
+    # Read from the real file, so the constant in config.py can't drift from what
+    # .env.example ships. The app itself never reads .env.example.
+    lines = (WEB_DIR / ".env.example").read_text().splitlines()
+    placeholder = next(line.split("=", 1)[1].strip() for line in lines
+                       if line.startswith(f"{ENV_OPERATOR_TOKEN}="))
+    monkeypatch.setenv(ENV_OPERATOR_TOKEN, placeholder)
+    with pytest.raises(
+        ConfigError,
+        match=f"^{ENV_OPERATOR_TOKEN} is still the .env.example placeholder; refusing to start$",
+    ):
+        load_settings()
+
+
 # Helps prevent token from being leaked in logs or responses
 def test_token_not_in_repr(monkeypatch):
     monkeypatch.setenv(ENV_OPERATOR_TOKEN, TOKEN)

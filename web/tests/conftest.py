@@ -36,3 +36,27 @@ def db_dir(tmp_path) -> Generator[Path]:
     # Otherwise a fresh folder in /dev/shm, deleted when the test ends.
     with tempfile.TemporaryDirectory(dir=SHM_DIR, prefix="lsev-test-") as path:
         yield Path(path)
+
+
+class FakeClock:
+    """Stands in for time.monotonic. Time moves only when a test sets `now`."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def relay(clock):
+    # Imported here, not at the top, so a broken status_relay.py fails only the
+    # tests that use it, not test_validator.py and test_command_gate.py.
+    from backend.status_relay import StatusRelay
+
+    return StatusRelay(clock=clock)

@@ -15,7 +15,8 @@ Notes:
   marks position stale at once; the next good position clears it.
 
 Threads: each input has exactly one writer thread (the ROS thread in
-ros_link.py); the event loop only reads, through snapshot(). Each input is held
+ros_link.py); everyone else only reads, through snapshot(), which may be called
+from the event loop or a threadpool thread (plain def endpoints). Each input is held
 in one frozen entry object and replaced with a single attribute assignment, so
 readers see either the old entry or the new one.
 """

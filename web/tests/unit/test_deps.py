@@ -1,5 +1,5 @@
-"""get_link and get_store: hand endpoints the link and the store from app.state, 503 when
-there is none.
+"""get_link, get_store and get_relay: hand endpoints the link, the store and the relay from
+app.state, 503 when there is none.
 
 Tested on a test-only app, like test_auth.py. No lifespan runs, so nothing creates them.
 """
@@ -8,7 +8,14 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from backend.deps import LINK_UNAVAILABLE_DETAIL, STORE_UNAVAILABLE_DETAIL, LinkDep, StoreDep
+from backend.deps import (
+    LINK_UNAVAILABLE_DETAIL,
+    RELAY_UNAVAILABLE_DETAIL,
+    STORE_UNAVAILABLE_DETAIL,
+    LinkDep,
+    RelayDep,
+    StoreDep,
+)
 from backend.store import RouteStore
 
 MISSING = object()
@@ -25,6 +32,10 @@ def app() -> FastAPI:
     @app.get("/store-probe")
     def store_probe(store: StoreDep, request: Request) -> dict[str, bool]:
         return {"same_object": store is request.app.state.store}
+
+    @app.get("/relay-probe")
+    def relay_probe(relay: RelayDep, request: Request) -> dict[str, bool]:
+        return {"same_object": relay is request.app.state.relay}
 
     return app
 
@@ -57,5 +68,21 @@ def test_no_usable_store_gives_503_with_reason(app, store):
 def test_injected_store_is_returned(app, tmp_path):
     app.state.store = RouteStore(tmp_path / "lsev.db")  # init() not needed: nothing is read
     response = TestClient(app).get("/store-probe")
+    assert response.status_code == 200
+    assert response.json() == {"same_object": True}
+
+
+@pytest.mark.parametrize("value", [MISSING, "not a relay"], ids=["missing", "wrong-type"])
+def test_no_usable_relay_gives_503_with_reason(app, value):
+    if value is not MISSING:
+        app.state.relay = value
+    response = TestClient(app).get("/relay-probe")
+    assert response.status_code == 503
+    assert response.json() == {"detail": RELAY_UNAVAILABLE_DETAIL}
+
+
+def test_injected_relay_is_returned(app, relay):
+    app.state.relay = relay
+    response = TestClient(app).get("/relay-probe")
     assert response.status_code == 200
     assert response.json() == {"same_object": True}

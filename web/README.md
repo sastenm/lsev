@@ -66,15 +66,17 @@ Read once at startup (`backend/config.py`). For local runs, put them in `web/.en
  
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `LSEV_OPERATOR_TOKEN` | yes | none: the backend refuses to start | Shared operator token. Write endpoints need `Authorization: Bearer` followed by this token, otherwise 401 |
+| `LSEV_OPERATOR_TOKEN` | yes | none: the backend refuses to start | Shared operator token. Write endpoints need `Authorization: Bearer` followed by this token, otherwise 401. The `.env.example` placeholder is refused too |
 | `LSEV_DB_PATH` | no | `web/lsev.db` | SQLite file for saved routes and the command log |
 | `LSEV_MAP_TILES_DIR` | no | `web/tiles` | Offline map tiles (`{z}/{x}/{y}.png`) |
  
-The defaults are always under `web/`. A path you set is used as given, so a relative path is resolved
-against the directory uvicorn starts in.
-Use absolute paths on the Jetson (systemd).
+Relative paths, including the defaults, are resolved against `web/`, not the directory uvicorn starts
+in. Absolute paths are used as given.
  
 Safety timeouts (service call, staleness, heartbeat) are constants in code, not settings.
+
+The database has no schema version. When the schema changes, stop the server and delete `lsev.db`,
+`lsev.db-wal` and `lsev.db-shm` (saved routes and the command log are lost).
  
 ## Security
  
@@ -82,7 +84,10 @@ Safety timeouts (service call, staleness, heartbeat) are constants in code, not 
   don't work either: use the hardware e-stop.
 - The operator token is a shared password: anyone who has it can upload, load and start
   routes. Never commit it. 
-  The backend refuses to start without a token.
+  The backend refuses to start without a token, or with the `.env.example` placeholder.
+- Check order on write endpoints: a body over 64 KB gets 413 and malformed JSON gets 422 before
+  the token is checked. A well-formed body with invalid fields gets 401. The endpoint never runs
+  without the token.
 - Plain HTTP over the Jetson hotspot is an accepted risk for now: the token is protected only
   by Wi-Fi encryption. Mitigations: a strong hotspot password, a token different from the hotspot password, physical supervision, and the hardware e-stop. 
 - Future improvements: expand to use true OAuth2 with Password (and hashing), Bearer and JWT tokens to allow different users to login with different permissions. Use TLS to upgrade to HTTPS for encrypted communication (hide password and token in request).
