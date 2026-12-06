@@ -1,4 +1,4 @@
-"""Shared fixtures for the unit tests. clock and relay are in tests/conftest.py."""
+"""Shared fixtures for the unit tests. clock, relay, position_msg and fake_link are in tests/conftest.py."""
 
 import logging
 
@@ -11,13 +11,6 @@ RELAY_LOGGER = "backend.status_relay"
 def status_msg() -> dict:
     """A valid status as ros_link.py would hand it over (a fresh dict per test)."""
     return {"state": "RUNNING", "route_id": 3, "waypoint_index": 1, "fault_text": ""}
-
-
-@pytest.fixture
-def position_msg() -> dict:
-    """A valid position as ros_link.py would hand it over (a fresh dict per test)."""
-    return {"latitude": 44.5638, "longitude": -123.2794, "heading_deg": 90.0,
-            "speed_mps": 1.5, "fix_quality": "RTK_FIXED"}
 
 
 @pytest.fixture
@@ -34,14 +27,6 @@ def relay_logs(caplog):
 def anyio_backend() -> str:
     # Pins async tests to asyncio.
     return "asyncio"
-
-
-@pytest.fixture
-def fake_link(relay, clock):
-    """A FakeLink writing to `relay` and stamping send times from `clock`."""
-    from backend.fake_link import FakeLink
-
-    return FakeLink(relay, clock=clock)
 
 
 @pytest.fixture

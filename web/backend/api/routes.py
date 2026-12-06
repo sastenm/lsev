@@ -60,8 +60,9 @@ def delete_route(route_id: int, store: StoreDep, relay: RelayDep) -> None:
     404 if route does not exist. 
     409 if the vehicle's latest status holds it.
 
-    Known gap: a FAULT status carries no route id, so a loaded route can then be
-    deleted. That removes the stored copy and the map path, never what the vehicle drives.
+    Known gap: a loaded route can still be deleted when the latest status doesn't name it
+    (none yet, unreadable, or sent before the load). That removes the stored copy and the
+    map path, never what the vehicle drives.
     """
     if store.get(route_id) is None:
         raise _not_found(route_id)

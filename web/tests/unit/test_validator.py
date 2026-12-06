@@ -20,6 +20,7 @@ from backend.models import (
     FixQuality,
     GateAction,
     GateState,
+    LoadRequest,
     MissionState,
     RouteIn,
     VehiclePosition,
@@ -146,9 +147,11 @@ def test_client_cannot_set_id():
 # ------------------------------------------------------------ command body --
 
 
-@pytest.mark.parametrize("value", ["start", "pause", "resume", "cancel"])
-def test_command_accepted(value):
-    assert CommandRequest.model_validate({"command": value}).command == Command(value)
+@pytest.mark.parametrize(("command", "route_id"),
+                         [("start", 3), ("resume", 3), ("pause", None), ("cancel", None)])
+def test_command_accepted(command, route_id):
+    parsed = CommandRequest.model_validate({"command": command, "route_id": route_id})
+    assert (parsed.command, parsed.route_id) == (Command(command), route_id)
 
 
 @pytest.mark.parametrize(
@@ -160,8 +163,29 @@ def test_command_rejected(value):
 
 
 def test_command_extra_field_rejected():
+    # A valid route_id, so the only problem is the extra field.
     with pytest.raises(ValidationError):
-        CommandRequest.model_validate({"command": "start", "speed": 2.0})
+        CommandRequest.model_validate({"command": "start", "route_id": 3, "speed": 2.0})
+
+
+@pytest.mark.parametrize("command", ["start", "resume"])
+def test_motion_command_requires_route_id(command):
+    with pytest.raises(ValidationError, match="route_id is required"):
+        CommandRequest.model_validate({"command": command})
+
+
+@pytest.mark.parametrize("route_id", ["3", True, 0])
+def test_motion_command_bad_route_id_rejected(route_id):
+    with pytest.raises(ValidationError):
+        CommandRequest.model_validate({"command": "start", "route_id": route_id})
+
+
+@pytest.mark.parametrize("command", ["pause", "cancel"])
+@pytest.mark.parametrize("route_id", ["3", 7])
+def test_stop_command_ignores_any_route_id(command, route_id):
+    # A bad route_id must never keep a stop from going out.
+    parsed = CommandRequest.model_validate({"command": command, "route_id": route_id})
+    assert (parsed.command, parsed.route_id) == (Command(command), None)
 
 
 def test_command_set_is_exactly_four():
@@ -170,6 +194,17 @@ def test_command_set_is_exactly_four():
 
 def test_gate_actions_are_commands_plus_load():
     assert {a.value for a in GateAction} == {c.value for c in Command} | {"load"}
+
+
+# ---------------------------------------------------------------- load body --
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"route_id": "3"}, {"route_id": 0}, {"route_id": 3, "speed": 2.0}]
+)
+def test_load_rejected(body):
+    with pytest.raises(ValidationError):
+        LoadRequest.model_validate(body)
 
 
 # ---------------------------------------------- status and position models --

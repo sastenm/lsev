@@ -10,9 +10,16 @@ Plain Pydantic only: this module must never import rclpy or FastAPI.
 """
 
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, AwareDatetime
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 MIN_WAYPOINTS = 2
 MAX_WAYPOINTS = 500
@@ -91,11 +98,48 @@ class Command(str, Enum):
     CANCEL = "cancel"
 
 
+RouteId = Annotated[int, Field(strict=True, ge=1, description="Id of a saved route")]
+
+# Commands that make the vehicle move. They name the route the operator saw loaded,
+# so Path Following can reject a start or resume for a different route.
+MOTION_COMMANDS = frozenset({Command.START, Command.RESUME})
+# Commands that stop the vehicle. A route id is never needed for them.
+_STOP_VALUES = frozenset({Command.PAUSE.value, Command.CANCEL.value})
+
+
+class LoadRequest(_NoExtra):
+    """Body of POST /api/mission/load: the saved route to send to Path Following."""
+
+    route_id: RouteId
+
+
 class CommandRequest(_NoExtra):
-    """Body of POST /api/mission/command. "load" is not accepted here: it has
-    its own endpoint because it needs a route id."""
+    """Body of POST /api/mission/command.
+
+    "load" is not accepted here: it has its own endpoint because it sends the stored
+    route's waypoints, not just a command.
+
+    route_id is required for start and resume. For pause and cancel any route_id is
+    dropped before validation, whatever its value, so a bad one can never stop a stop
+    from going out. Other unknown fields are still rejected.
+    """
 
     command: Command
+    route_id: RouteId | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _ignore_route_id_on_stops(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("command") in _STOP_VALUES:
+            # A copy: never change the caller's dict.
+            return {key: value for key, value in data.items() if key != "route_id"}
+        return data
+
+    @model_validator(mode="after")
+    def _route_id_for_motion(self) -> Self:
+        if self.command in MOTION_COMMANDS and self.route_id is None:
+            raise ValueError("route_id is required for start and resume")
+        return self
 
 
 class GateAction(str, Enum):
@@ -120,6 +164,15 @@ class CommandResult(str, Enum):
     REFUSED = "refused"          # the command gate refused it (409); never sent
     NO_ANSWER = "no_answer"      # no answer within the timeout (504); outcome unknown
     UNAVAILABLE = "unavailable"  # no vehicle link (503); never sent
+    ERROR = "error"              # the link raised something other than a timeout (500);
+                                 # outcome unknown
+
+
+class MissionReply(_NoExtra):
+    """Body of a 200 from the mission endpoints. Every other answer is {"detail": reason}."""
+
+    result: CommandResult  # always "accepted" on a 200
+    reason: str = ""       # Path Following's text, passed through unchanged; "" if none
 
 
 class CommandLogEntry(_NoExtra):

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 
+from backend.api.mission import mission_router
 from backend.api.routes import read_router, write_router
 from backend.config import load_settings
 from backend.errors import validation_error_handler
@@ -38,6 +39,7 @@ app = FastAPI(
 )
 app.include_router(read_router)
 app.include_router(write_router)
+app.include_router(mission_router)
 
 
 @app.get("/", response_class=HTMLResponse)
