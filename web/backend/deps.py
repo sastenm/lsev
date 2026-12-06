@@ -1,7 +1,8 @@
 """FastAPI dependencies for objects the app keeps on app.state.
 
 get_link hands endpoints the vehicle link. The lifespan does not create one yet.
-Tests set app.state.link themselves.
+Tests set app.state.link themselves. find_link / OptionalLinkDep give None instead of a
+503, for endpoints that must log a missing link before answering.
 
 get_store hands endpoints the route store, which the lifespan creates.
 
@@ -22,15 +23,23 @@ STORE_UNAVAILABLE_DETAIL = "route store not available"
 RELAY_UNAVAILABLE_DETAIL = "status relay not available"
 
 
+def find_link(request: Request) -> VehicleLink | None:
+    """The link in app.state.link, or None if there is none or it is not a VehicleLink."""
+    link = getattr(request.app.state, "link", None)
+    return link if isinstance(link, VehicleLink) else None
+
+
 def get_link(request: Request) -> VehicleLink:
     """The link in app.state.link. 503 if there is none or it is not a VehicleLink."""
-    link = getattr(request.app.state, "link", None)
-    if not isinstance(link, VehicleLink):
+    link = find_link(request)
+    if link is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, LINK_UNAVAILABLE_DETAIL)
     return link
 
 
 LinkDep = Annotated[VehicleLink, Depends(get_link)]
+# Never raises, so the endpoint runs and can log the missing link before its own 503.
+OptionalLinkDep = Annotated[VehicleLink | None, Depends(find_link)]
 
 
 def get_store(request: Request) -> RouteStore:

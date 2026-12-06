@@ -60,3 +60,18 @@ def relay(clock):
     from backend.status_relay import StatusRelay
 
     return StatusRelay(clock=clock)
+
+
+@pytest.fixture
+def fake_link(relay, clock):
+    """A FakeLink writing to `relay` and stamping send times from `clock`."""
+    from backend.fake_link import FakeLink
+
+    return FakeLink(relay, clock=clock)
+
+
+@pytest.fixture
+def position_msg() -> dict:
+    """A valid position as ros_link.py would hand it over (a fresh dict per test)."""
+    return {"latitude": 44.5638, "longitude": -123.2794, "heading_deg": 90.0,
+            "speed_mps": 1.5, "fix_quality": "RTK_FIXED"}

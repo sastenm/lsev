@@ -92,6 +92,39 @@ The database has no schema version. When the schema changes, stop the server and
   by Wi-Fi encryption. Mitigations: a strong hotspot password, a token different from the hotspot password, physical supervision, and the hardware e-stop. 
 - Future improvements: expand to use true OAuth2 with Password (and hashing), Bearer and JWT tokens to allow different users to login with different permissions. Use TLS to upgrade to HTTPS for encrypted communication (hide password and token in request).
 
+## Route endpoints
+
+| Endpoint | Token | Success | Errors |
+|---|---|---|---|
+| `GET /api/routes` | no | 200: every saved route, without waypoints | |
+| `GET /api/routes/{route_id}` | no | 200: one route, with waypoints | 404 not found |
+| `POST /api/routes` | yes | 201: the saved route, with its new `id` | 422 invalid route |
+| `DELETE /api/routes/{route_id}` | yes | 204 | 404 not found, 409 loaded on the vehicle |
+
+The `POST` body is a name and 2 to 500 waypoints, in driving order:
+`{"name": "Test loop", "waypoints": [{"latitude": 44.5672, "longitude": -123.2789}, ...]}`
+
+Routes can't be edited: save a new one, then delete the old one.
+
+## Mission endpoints
+
+Both need the operator token. They are the only endpoints that make the vehicle move or stop.
+
+| Endpoint | Body |
+|---|---|
+| `POST /api/mission/load` | `{"route_id": 3}`: sends the saved route's waypoints to Path Following |
+| `POST /api/mission/command` | `{"command": "start", "route_id": 3}`; `command` is `start`, `pause`, `resume` or `cancel`. `route_id` (the route the operator saw loaded) is required for start and resume, and ignored for pause and cancel so it can never block a stop |
+
+| Status | Meaning |
+|---|---|
+| 200 | Path Following accepted it: `{"result": "accepted", "reason": "..."}` |
+| 404 | (load) the route is not saved |
+| 409 | Refused by the command gate (e.g. start while status or position is stale; pause and cancel are never refused), start/resume for a route that is no longer saved, or rejected by Path Following. `detail` says which |
+| 503 | No vehicle link |
+| 504 | `no answer, check the vehicle status`: Path Following didn't answer within 1.0 s. The outcome is **unknown**, not failed: the vehicle may have acted on it. The backend never retries |
+
+Every request with a valid token and body is written to the command log with its result, even when refused.
+
 ## Tests
  
 ```bash
